@@ -215,7 +215,7 @@ body::after{background:repeating-linear-gradient(transparent 0px,transparent 5px
   #barArea .compare-wide .compare-row {grid-template-columns:minmax(0,1fr)}
 }
 </style>
-</head>
+<style>.exercise-picker{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin:10px 0;font-weight:800}.exercise-picker label{font-size:15px}.exercise-picker select{min-height:44px;max-width:100%;padding:8px 12px;border:2px solid #53dcff;border-radius:10px;background:#102239;color:#fff4ab;font:inherit;box-shadow:0 0 8px #42caff44;cursor:pointer}.exercise-picker select:focus-visible{outline:3px solid #f7d64a;outline-offset:3px}.exercise-picker option{background:#102239;color:#fff4ab}@media(max-width:600px){.exercise-picker select{width:min(100%,290px)}}</style></head>
 <body>
 <canvas id="stars" aria-hidden="true"></canvas>
 <div class="wrap">
@@ -238,7 +238,7 @@ body::after{background:repeating-linear-gradient(transparent 0px,transparent 5px
 <div class="arena-head">
 <div class="arena-top"><div><h2 id="catTitle">Résoudre des problèmes</h2><p class="sub">Problèmes · Période 1</p></div>
 <button class="btn ghost" id="sound" type="button" aria-pressed="true">♫ Sons : ON</button></div>
-<div class="hud"><div class="hud-box"><span>Problème</span><strong id="counter">—</strong></div><div class="hud-box"><span>Atelier</span><strong id="atelier">—</strong></div><div class="hud-box timer"><span>Chronomètre</span><strong>LIBRE</strong></div><div class="hud-box"><span>Score</span><strong id="score">0</strong></div></div>
+<div class="exercise-picker"><label for="exercisePicker">Choisir un exercice :</label><select id="exercisePicker" aria-label="Choisir un problème"></select></div><div class="hud"><div class="hud-box"><span>Problème</span><strong id="counter">—</strong></div><div class="hud-box"><span>Atelier</span><strong id="atelier">—</strong></div><div class="hud-box timer"><span>Chronomètre</span><strong>LIBRE</strong></div><div class="hud-box"><span>Score</span><strong id="score">0</strong></div></div>
 <div class="progressrail"><div class="progressbar" id="prog"></div></div>
 </div>
 <div class="panel"><p class="mission preview-intro" id="menuPage">Choisis une catégorie. Chaque problème est accompagné d’un <strong>modèle en barres</strong>.</p>
@@ -564,15 +564,18 @@ if(p.choices){answerZone.innerHTML=p.choices.map(c=>`<button class="btn ghost ch
 else{const ph=p.kind==='target'?'Ex. 10 + 7 + 4':(p.cat==='deux'?'Réponse ou calcul':'Écris ta réponse');answerZone.innerHTML=`<input id="answer" class="answer" autocomplete="off" inputmode="${(p.kind==='target'||p.cat==='deux')?'text':'numeric'}" placeholder="${ph}">`;}
 }
 function currentAnswer(){const p=list[idx];if(p.choices){const b=document.querySelector('.choice[data-selected="1"]');return b?b.dataset.value:''}const a=document.getElementById('answer');return a?a.value:''}
-function render(){answered=false;feedback.textContent='';nextBtn.classList.add('hidden');checkBtn.classList.remove('hidden');const p=list[idx];document.getElementById('counter').textContent=`Problème ${idx+1} / ${list.length}`;document.getElementById('atelier').textContent=`Atelier ${p.atelier}`;document.getElementById('score').textContent=`Score : ${score}`;document.getElementById('prog').style.width=`${(idx/list.length)*100}%`;problemText.textContent=p.text;barArea.innerHTML=renderBar(p);renderAnswer(p);
+const exerciseResults=new Map();
+function syncExercisePicker(){const sel=document.getElementById('exercisePicker');sel.innerHTML=Array.from({length:list.length},(_,i)=>'<option value="'+i+'">Problème '+(i+1)+(exerciseResults.has(i)?' ✓':'')+'</option>').join('');sel.value=String(idx);}
+document.getElementById('exercisePicker').addEventListener('change',e=>{const i=Number(e.target.value);if(!Number.isInteger(i)||i<0||i>=list.length)return;idx=i;render()});
+function render(){syncExercisePicker();answered=false;feedback.textContent='';nextBtn.classList.add('hidden');checkBtn.classList.remove('hidden');const p=list[idx];document.getElementById('counter').textContent=`Problème ${idx+1} / ${list.length}`;document.getElementById('atelier').textContent=`Atelier ${p.atelier}`;document.getElementById('score').textContent=`Score : ${score}`;document.getElementById('prog').style.width=`${(exerciseResults.size/list.length)*100}%`;problemText.textContent=p.text;barArea.innerHTML=renderBar(p);renderAnswer(p);
 document.querySelectorAll('.compare-question input').forEach(inp=>{
   inp.addEventListener('click',e=>e.stopPropagation());
   inp.addEventListener('mousedown',e=>e.stopPropagation());
   inp.addEventListener('touchstart',e=>e.stopPropagation(),{passive:true});
 });
 }
-function check(){if(answered)return;const p=list[idx],got=currentAnswer();if(!got){feedback.innerHTML='<span class="bad">Écris ou choisis une réponse.</span>';return}let ok=isValidFinalAnswer(p,got);answered=true;sound(ok?'good':'bad');if(ok){score++;feedback.innerHTML='<span class="ok">Bravo ! Réponse correcte.</span>'}else{feedback.innerHTML=`<span class="bad">Réponse attendue : ${esc(p.answer)}.</span>`}document.getElementById('score').textContent=`Score : ${score}`;checkBtn.classList.add('hidden');nextBtn.classList.remove('hidden')}
-function start(cat){list=cat==='all'?[...ALL]:ALL.filter(p=>p.cat===cat);idx=0;score=0;document.getElementById('catTitle').textContent=TITLES[cat];menuPage.classList.add('hidden');gamePage.classList.remove('hidden');
+function check(){if(answered)return;const p=list[idx],got=currentAnswer();if(!got){feedback.innerHTML='<span class="bad">Écris ou choisis une réponse.</span>';return}let ok=isValidFinalAnswer(p,got);answered=true;sound(ok?'good':'bad');if(!exerciseResults.has(idx)){exerciseResults.set(idx,ok);if(ok)score++;}syncExercisePicker();document.getElementById("prog").style.width=(exerciseResults.size/list.length*100)+"%";if(ok){feedback.innerHTML='<span class="ok">Bravo ! Réponse correcte.</span>'}else{feedback.innerHTML=`<span class="bad">Réponse attendue : ${esc(p.answer)}.</span>`}document.getElementById('score').textContent=`Score : ${score}`;checkBtn.classList.add('hidden');nextBtn.classList.remove('hidden')}
+function start(cat){list=cat==='all'?[...ALL]:ALL.filter(p=>p.cat===cat);idx=0;score=0;exerciseResults.clear();document.getElementById('catTitle').textContent=TITLES[cat];menuPage.classList.add('hidden');gamePage.classList.remove('hidden');
   for(const button of missionButtons){
     const active=button.dataset.cat===cat;
     button.classList.toggle('active',active);
@@ -588,7 +591,7 @@ missionButtons.forEach(b=>b.addEventListener('click',()=>{
   document.getElementById('gamePage').scrollIntoView({behavior:motion.matches?'instant':'smooth',block:'start'});
 }));
 checkBtn.addEventListener('click',check);
-nextBtn.addEventListener('click',()=>{if(idx<list.length-1){idx++;render()}else{document.getElementById('prog').style.width='100%';feedback.innerHTML=`<span class="ok">Catégorie terminée : ${score} / ${list.length}.</span>`;nextBtn.classList.add('hidden');sound('end')}});
+nextBtn.addEventListener('click',()=>{if(exerciseResults.size<list.length){for(let step=1;step<=list.length;step++){const n=(idx+step)%list.length;if(!exerciseResults.has(n)){idx=n;render();return}}}else{document.getElementById('prog').style.width='100%';feedback.innerHTML=`<span class="ok">Catégorie terminée : ${score} / ${list.length}.</span>`;nextBtn.classList.add('hidden');sound('end')}});
 document.getElementById('menuBtn').addEventListener('click',()=>{document.querySelector('.seq-btn.active')?.focus()});
 
 const $=id=>document.getElementById(id);
